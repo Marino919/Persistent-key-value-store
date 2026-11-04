@@ -7,10 +7,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <poll.h>
 
 #define INITIAL_CAPACITY 2
-#define MAX_VALUE_LEN 1024
-#define MAX_KEY_LEN 1024
+#define MAX_VALUE_LEN 256
+#define MAX_KEY_LEN 256
+#define MAX_CLIENT_REQUEST_LEN 1024
 #define OP_PUT 1
 #define OP_DELETE 2
 #define HEADER_N 13
@@ -23,6 +30,14 @@
 #define HEADER_READ_OK 0
 #define UNSUPPORTED_VERSION 1
 #define NOT_A_STORE_FILE 2
+#define PORT "3999"
+#define BACKLOG 10
+#define COMMAND_LIMIT 5
+
+struct client_buffer {
+    char data[(MAX_CLIENT_REQUEST_LEN + 1) * 2];
+    size_t len;
+};
 
 typedef struct Entry {
     char *key;

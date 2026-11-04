@@ -10,5 +10,6 @@
 #include "print_store.h"
 #include "endian.h"
 #include "crc32.h"
+#include "server_helpers.h"
 
 #endif //KVSTORE_KV_BASIC_H

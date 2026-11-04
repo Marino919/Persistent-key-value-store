@@ -7,14 +7,14 @@
 #include "remove.h"
 #include "optimize_log.h"
 
-int process_command(KVStore *kvs, char buffer[1024]) {
+int process_command(KVStore *kvs, char buffer[MAX_CLIENT_REQUEST_LEN]) {
 
     if (kvs == NULL) {
         return 0;
     }
 
-    char full_command[1025];
-    snprintf(full_command, 1024, "%s\n", buffer);
+    char full_command[MAX_CLIENT_REQUEST_LEN + 1];
+    snprintf(full_command, MAX_CLIENT_REQUEST_LEN, "%s\n", buffer);
     char *op = strtok(buffer, " \t");
     uint8_t operation = 0;
     if (strcmp(op, "put") == 0) {

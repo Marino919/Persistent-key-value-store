@@ -33,6 +33,8 @@ add_executable(kv main.c
         src/log_command.c
         include/crc32.h
         src/crc32.c
+        include/server_helpers.h
+        src/server_helpers.c
 )
 target_link_libraries(kv PRIVATE kvstore)
 
