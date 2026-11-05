@@ -103,7 +103,7 @@ KVStore *kv_open( const char *path ) {
     kvs->path = dup_string(path);
     if (kvs->path == NULL) goto err;
     kvs->log = fopen(kvs->path, "rb+");
-    uint8_t file_header[FILE_HEADER_N] = {0};
+    //uint8_t file_header[FILE_HEADER_N] = {0};
     int header_found = 0;
 
     if (kvs->log != NULL) {
@@ -170,7 +170,7 @@ KVStore *kv_open( const char *path ) {
 
     return kvs;
     err:
-        kv_close(kvs);
+        kv_close(&kvs);
         return NULL;
 }
 
@@ -185,22 +185,22 @@ static void close_chain(Entry *chain) {
     free(chain);
 }
 
-void kv_close( KVStore *kvs) {
-    if (kvs == NULL) {
+void kv_close( KVStore **kvs) {
+    if (kvs == NULL || (*kvs== NULL)) {
         return;
     }
-    if (kvs->buckets != NULL) {
-        for (size_t i = 0; i < kvs->capacity; i++) {
-            close_chain((kvs->buckets)[i]);
+    if ((*kvs)->buckets != NULL) {
+        for (size_t i = 0; i < (*kvs)->capacity; i++) {
+            close_chain(((*kvs)->buckets)[i]);
         }
     }
 
-    free(kvs->path);
-    free(kvs->buckets);
-    if (kvs->log != NULL ) {
-        fclose(kvs->log);
+    free((*kvs)->path);
+    free((*kvs)->buckets);
+    if ((*kvs)->log != NULL ) {
+        fclose((*kvs)->log);
     }
-    free(kvs);
-    kvs = NULL;
+    free(*kvs);
+    *kvs = NULL;
 }
 

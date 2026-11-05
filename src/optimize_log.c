@@ -10,7 +10,7 @@ int optimize_log(KVStore *kvs) {
 
     write_file_header(temp);
 
-    for (int i = 0; i < kvs->capacity; i++) {
+    for (size_t i = 0; i < kvs->capacity; i++) {
         Entry *e = kvs->buckets[i];
         if (e == NULL) continue;
         while (e != NULL) {

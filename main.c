@@ -3,7 +3,6 @@
 #include "kv_basic.h"
 
 int main(void) {
-    int ok = 1;
     KVStore *kvs= kv_open("log.bin");
     int listener;
     int fd_size = 5;
@@ -45,14 +44,10 @@ int main(void) {
             exit(1);
         }
 
-        process_connections(listener, &fd_count, &fd_size, &pfds, bufs, kvs);
+        process_connections(listener, &fd_count, &fd_size, &pfds, bufs, &kvs);
 
     }
 
-
-
-    ok = 0;
-    done:
-    kv_close(kvs);
+    kv_close(&kvs);
     return 0;
 }

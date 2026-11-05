@@ -15,7 +15,7 @@ add_library(kvstore STATIC ${KV_SOURCES}
         src/optimize_log.c
         src/endian.c)
 target_include_directories(kvstore PUBLIC "${CMAKE_SOURCE_DIR}/include")
-target_compile_options(kvstore PUBLIC -Wall -Wextra -Wpedantic -g)
+target_compile_options(kvstore PUBLIC -Wall -Wextra -Wpedantic -g -Werror=incompatible-pointer-types)
 
 if(SANITIZE)
     target_compile_options(kvstore PUBLIC -fsanitize=address,undefined)
