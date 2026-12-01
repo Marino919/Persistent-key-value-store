@@ -9,9 +9,7 @@
 
 int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQUEST_LEN]) {
 
-    if (*kvs == NULL) {
-        return 0;
-    }
+    //if (*kvs == NULL) return -1;
 
     char full_command[MAX_CLIENT_REQUEST_LEN + 1];
     snprintf(full_command, MAX_CLIENT_REQUEST_LEN, "%s\n", buffer);
@@ -19,6 +17,23 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQUEST_LEN]) {
     if (op == NULL) {
         return -1;
     }
+    if (*kvs == NULL && strcmp(op, "open") == 0) {
+        printf("opening file...\n");
+        char *name = strtok(NULL, " \t\r\n");
+        if (name == NULL) return -1;
+        if (strlen(name) > 32 || strchr(name, '.') != NULL) return -1;
+        size_t len =  strlen("files/User_files/") + 1 + strlen(name) + 4 + 1;
+        char *filename = calloc( len, 1);
+        if (filename == NULL) return -1;
+        snprintf(filename, len, "%s%s.bin", "files/User_files/", name);
+        if (kv_get(openkv, filename)) {free(filename); return -1;}
+        *kvs = kv_open(filename);   //setiranje kv'a koji nije prije postojao
+        if (*kvs == NULL) {free(filename); return -1;}
+        kv_put(openkv, (*kvs)->path, "1");
+        free(filename);
+        return 0;
+    }
+
     uint8_t operation = 0;
     if (strcmp(op, "put") == 0) {
         operation = OP_PUT;
@@ -88,7 +103,7 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQUEST_LEN]) {
 
     if (strcmp(op, "close") == 0) {
         kv_print_store(*kvs);
-        kv_close(kvs);
+        close_client_store(kvs);
         return -1;
     }
 

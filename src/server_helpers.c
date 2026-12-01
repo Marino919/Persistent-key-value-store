@@ -1,6 +1,8 @@
 #include "command_processor.h"
+#include "door.h"
 #include "helpers.h"
 #include "print_store.h"
+#include "remove.h"
 
 
 static const char *inet_ntop2(void *addr, char *buf, size_t size) {
@@ -37,9 +39,10 @@ int get_listener_socket(void) {
         fprintf(stderr, "pollserver: %s\n", gai_strerror(rv));
         exit(1);
     }
-    for (p = ai; p != NULL; p = ai->ai_next) {
+    for (p = ai; p != NULL; p = p->ai_next) {
         listener = socket(p->ai_family, p->ai_socktype, p->ai_protocol);
         if (listener < 0) {
+            close(listener);
             continue;
         }
         setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(int));
@@ -57,41 +60,37 @@ int get_listener_socket(void) {
         return -1;
     }
     if (listen(listener, BACKLOG) == -1) {
+        close(listener);
         return -1;
     }
     return listener;
 }
 
-static void add_to_bufs(int *fd_count, int *fd_size, struct client_buffer **bufs) {
-    if (*fd_size == *fd_count) {
-        struct client_buffer *temp = realloc(*bufs, sizeof (**bufs) * ((*fd_size) * 2) );
-        if (temp == NULL ) {
-            perror("realloc");
-            exit(1);
-        }
-        *bufs = temp;
-    }
-}
+static int add_connection(int newfd, int *fd_count, int *fd_size, struct pollfd **pfds, Conn **cons) {
 
-static void add_to_pfds(int newfd, int *fd_count, int *fd_size, struct pollfd **pfds) {
-    if (*fd_size == *fd_count) {
-        struct pollfd *temp = realloc(*pfds, sizeof (**pfds) * (*fd_size * 2) );
-        if (temp == NULL ) {
-            perror("realloc");
-            exit(1);
-        }
-        *pfds = temp;
+    if (*fd_size == *fd_count && *fd_count * 2 < MAX_CONNECTION_N) {
+        struct pollfd *temp1 = realloc(*pfds, sizeof (**pfds) * (*fd_size * 2) );
+        if (temp1 == NULL ) return -1;
+        *pfds = temp1;
+        Conn *temp2 = realloc(*cons, sizeof (**cons) * (*fd_size * 2) );
+        if (temp2 == NULL ) return -1;
+        *cons = temp2;
+        memset(*cons + *fd_size, 0, ((*fd_size)*2 - (*fd_size)) * sizeof **cons);
         (*fd_size) *= 2;
     }
 
-    (*pfds)[*fd_count].fd = newfd;
-    (*pfds)[*fd_count].events = POLLIN | POLLHUP;
-    (*pfds)[*fd_count].revents = 0;
-    (*fd_count)++;
+    if (*fd_size != *fd_count) {
+        (*pfds)[*fd_count].fd = newfd;
+        (*pfds)[*fd_count].events = POLLIN | POLLHUP;
+        (*pfds)[*fd_count].revents = 0;
+        (*fd_count)++;
+    }
+
+    return 0;
 }
 
 static void handle_new_connection(int listener, int *fd_count, int *fd_size,
-                                struct pollfd **pfds,struct client_buffer **bufs) {
+                                struct pollfd **pfds, Conn **cons) {
     struct sockaddr_storage remoteaddr;
     socklen_t addrlen;
     int newfd;
@@ -104,8 +103,8 @@ static void handle_new_connection(int listener, int *fd_count, int *fd_size,
         perror("accept");
         close(newfd);
     } else {
-        add_to_bufs(fd_count, fd_size, bufs);
-        add_to_pfds(newfd, fd_count, fd_size, pfds);
+        int success = add_connection(newfd, fd_count, fd_size, pfds, cons);
+        if (success == -1) {close(newfd); return;}
 
         printf("pollserver: new connection from %s on socket %d\n",
                inet_ntop2(&remoteaddr, remoteIP, sizeof remoteIP),
@@ -114,23 +113,29 @@ static void handle_new_connection(int listener, int *fd_count, int *fd_size,
 
 }
 
-static void del_from_pfds(struct pollfd *pfds, struct client_buffer *bufs, int *pfd_i, int *fd_count) {
+static void remove_connection(struct pollfd *pfds, Conn *cons, int *pfd_i, int *fd_count) {
     close(pfds[*pfd_i].fd);
-    pfds[*pfd_i].fd = pfds[*fd_count].fd;
-    pfds[*fd_count].fd = -1;
+    pfds[*pfd_i].fd = pfds[*fd_count-1].fd;
+    pfds[*fd_count-1].fd = -1;
     pfds[*pfd_i].revents = 0;
-    bufs[*pfd_i] = bufs[*fd_count];
-    bufs[*fd_count].data[0] = '\0';
-    bufs[*fd_count].len = 0;
+    close_client_store(&cons[*pfd_i].kvs);
+    cons[*pfd_i] = cons[*fd_count-1];
+    memset( &cons[*fd_count-1], 0, sizeof(cons[*fd_count-1]));
     (*fd_count)--;
     (*pfd_i)--;
 }
 
-static void handle_client_data(KVStore **kvs, int *fd_count,
-                                struct pollfd *pfds, int *pfd_i, struct client_buffer *bufs) {
+static void handle_client_data(int *fd_count,
+                                struct pollfd *pfds, int *pfd_i, Conn *cons) {
 
     int sender_fd = pfds[*pfd_i].fd;
-    int nbytes = recv( sender_fd, &(bufs[*pfd_i].data[0]), sizeof bufs[*pfd_i].data, 0);
+    Conn *sender_c = &cons[*pfd_i];
+    size_t space = sizeof(sender_c->data) - sender_c->len ;
+    if (space == 0) {
+        remove_connection(pfds, cons, pfd_i, fd_count);
+        return;
+    }
+    ssize_t nbytes = recv( sender_fd, sender_c->data + sender_c->len, space , 0);
     size_t off = 0;
 
     if (nbytes <= 0 ) {
@@ -140,46 +145,45 @@ static void handle_client_data(KVStore **kvs, int *fd_count,
             perror("recv");
         }
 
-        del_from_pfds(pfds, bufs, pfd_i, fd_count);
+        remove_connection(pfds, cons, pfd_i, fd_count);
 
     } else {
         printf("pollserver: recv from fd %d: %.*s", sender_fd,
-                nbytes, bufs[*pfd_i].data + bufs[*pfd_i].len);
+                (int)nbytes, sender_c->data + sender_c->len);
 
-        bufs[*pfd_i].len += nbytes;
-        while (off < bufs[*pfd_i].len )
+        sender_c->len += nbytes;
+        while (off < sender_c->len )
         {
-            char *s = bufs[*pfd_i].data + off;
-            int remaining = bufs[*pfd_i].len - off;
+            char *s = sender_c->data + off;
+            size_t remaining = sender_c->len - off;
 
-            char *end = memchr(s, '\0', remaining);
-            if (!end) end = memchr(s, '\n', remaining);
+            char *end = memchr(s, '\n', remaining);
             if (!end) break;
             *end = '\0';
-            if (*(end-1) == '\r') *end = '\0';
+            if (end > s && *(end-1) == '\r') *(end-1) = '\0';
             printf("COMMAND EXECUTED: %s\n", s);
-            process_command(kvs, s);
+            process_command(&sender_c->kvs, s);
             off += (size_t)(end - s) + 1;
         }
 
         if (off > 0){
-            memmove(bufs[*pfd_i].data, bufs[*pfd_i].data + off, bufs[*pfd_i].len - off);
-            bufs[*pfd_i].len -= off;
+            memmove(sender_c->data, sender_c->data + off, sender_c->len - off);
+            sender_c->len -= off;
             off = 0;
         }
     }
 }
 
 void process_connections(int listener, int *fd_count, int *fd_size,
-                        struct pollfd **pfds, struct client_buffer **bufs, KVStore **kvs) {
+                        struct pollfd **pfds, Conn **cons) {
 
     for (int i = 0; i < *fd_count; i++) {
         if ((*pfds)[i].revents & (POLLIN|POLLHUP)) {
             //either a new connection or an existing connection
             if ((*pfds)[i].fd == listener) {
-                handle_new_connection(listener, fd_count, fd_size, pfds, bufs);
+                handle_new_connection(listener, fd_count, fd_size, pfds, cons);
             } else {
-                handle_client_data(kvs, fd_count, *pfds, &i, *bufs);
+                handle_client_data(fd_count, *pfds, &i, *cons);
             }
 
         }

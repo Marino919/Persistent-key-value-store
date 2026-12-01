@@ -1,5 +1,7 @@
 #include "helpers.h"
 
+KVStore *openkv = NULL;
+
 void write_file_header(FILE *f) {
     uint8_t file_header[FILE_HEADER_N] = {0};
     file_header[0] = 'K';

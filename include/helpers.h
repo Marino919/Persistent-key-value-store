@@ -33,11 +33,7 @@
 #define PORT "3999"
 #define BACKLOG 10
 #define COMMAND_LIMIT 5
-
-struct client_buffer {
-    char data[(MAX_CLIENT_REQUEST_LEN + 1) * 2];
-    size_t len;
-};
+#define MAX_CONNECTION_N 1001
 
 typedef struct Entry {
     char *key;
@@ -52,6 +48,14 @@ typedef struct KVStore {
     FILE *log;
     char *path;
 } KVStore;
+
+typedef struct connection_helpers {
+    char data[(MAX_CLIENT_REQUEST_LEN + 1) * 2];
+    size_t len;
+    KVStore *kvs;
+} Conn;
+
+extern KVStore *openkv;
 
 int read_file_header(FILE *f);
 void write_file_header(FILE *f);

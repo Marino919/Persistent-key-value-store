@@ -204,3 +204,10 @@ void kv_close( KVStore **kvs) {
     *kvs = NULL;
 }
 
+void close_client_store(KVStore **kvs) {
+    if (kvs == NULL || (*kvs) == NULL) return;
+    if (openkv != NULL && (*kvs)->path != NULL ) {
+        kv_delete(openkv, (*kvs)->path);
+    }
+    kv_close(kvs);
+}
