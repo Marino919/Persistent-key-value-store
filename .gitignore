@@ -1,2 +1,4 @@
 .DS_Store
 cmake-build-*/
+files/server_files/*.bin
+files/User_files/*.bin
