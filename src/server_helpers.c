@@ -35,8 +35,8 @@ int get_listener_socket(void) {
     memset(&hints, 0, sizeof hints);
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
-    hints.ai_flags = AI_PASSIVE;
-    if ((rv = getaddrinfo(NULL, PORT, &hints, &ai)) != 0) {
+
+    if ((rv = getaddrinfo("127.0.0.1", PORT, &hints, &ai)) != 0) {
         fprintf(stderr, "pollserver: %s\n", gai_strerror(rv));
         exit(1);
     }
@@ -201,6 +201,12 @@ void process_connections(int listener, int *fd_count, int *fd_size,
                         struct pollfd **pfds, Conn **cons) {
 
     for (int i = 0; i < *fd_count; i++) {
+        if ((*pfds)[i].revents & (POLLERR | POLLNVAL)) {
+            if ((*pfds)[i].fd != listener) {
+                remove_connection(*pfds, *cons, &i, fd_count);
+            }
+            continue;
+        }
         if ((*pfds)[i].revents & (POLLIN|POLLHUP)) {
             //either a new connection or an existing connection
             if ((*pfds)[i].fd == listener) {
