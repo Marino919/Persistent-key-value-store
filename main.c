@@ -4,6 +4,7 @@
 
 int main(void) {
 
+    signal(SIGPIPE, SIG_IGN);
     remove("files/server_files/kvopen.bin");
     openkv = kv_open("files/server_files/kvopen.bin");
     int listener;

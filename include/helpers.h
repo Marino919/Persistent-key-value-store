@@ -17,7 +17,7 @@
 #define INITIAL_CAPACITY 2
 #define MAX_VALUE_LEN 256
 #define MAX_KEY_LEN 256
-#define MAX_CLIENT_REQUEST_LEN 1024
+#define MAX_CLIENT_REQ_LEN 1024
 #define OP_PUT 1
 #define OP_DELETE 2
 #define HEADER_N 13
@@ -50,7 +50,8 @@ typedef struct KVStore {
 } KVStore;
 
 typedef struct connection_helpers {
-    char data[(MAX_CLIENT_REQUEST_LEN + 1) * 2];
+    char in_buf[(MAX_CLIENT_REQ_LEN + 1) * 2];
+    char out_buf[(MAX_CLIENT_REQ_LEN + 1) * 2];
     size_t len;
     KVStore *kvs;
 } Conn;

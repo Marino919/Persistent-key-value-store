@@ -2,5 +2,5 @@
 #define PERSISTENT_KEY_VALUE_STORE_COMMAND_PROCESSOR_H
 #include "helpers.h"
 
-int process_command(KVStore **kvs, char buffer[1024]);
+int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_buf[MAX_CLIENT_REQ_LEN]);
 #endif //PERSISTENT_KEY_VALUE_STORE_COMMAND_PROCESSOR_H

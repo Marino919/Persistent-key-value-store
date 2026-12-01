@@ -3,6 +3,7 @@
 #include "helpers.h"
 #include "print_store.h"
 #include "remove.h"
+#include "../../../../../../Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/include/sys/errno.h"
 
 
 static const char *inet_ntop2(void *addr, char *buf, size_t size) {
@@ -103,9 +104,10 @@ static void handle_new_connection(int listener, int *fd_count, int *fd_size,
         perror("accept");
         close(newfd);
     } else {
+        const struct timeval tv = { .tv_sec = 5, .tv_usec = 0 };
+        setsockopt(newfd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
         int success = add_connection(newfd, fd_count, fd_size, pfds, cons);
         if (success == -1) {close(newfd); return;}
-
         printf("pollserver: new connection from %s on socket %d\n",
                inet_ntop2(&remoteaddr, remoteIP, sizeof remoteIP),
                newfd);
@@ -125,17 +127,30 @@ static void remove_connection(struct pollfd *pfds, Conn *cons, int *pfd_i, int *
     (*pfd_i)--;
 }
 
+static int send_all(int fd, const char *buf, size_t len) {
+    size_t sent = 0;
+    while (sent < len) {
+        int n = send(fd, buf + sent, len-sent, 0);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            return -1;
+        }
+        sent += n;
+    }
+    return 0;
+}
+
 static void handle_client_data(int *fd_count,
                                 struct pollfd *pfds, int *pfd_i, Conn *cons) {
 
     int sender_fd = pfds[*pfd_i].fd;
     Conn *sender_c = &cons[*pfd_i];
-    size_t space = sizeof(sender_c->data) - sender_c->len ;
+    size_t space = sizeof(sender_c->in_buf) - sender_c->len ;
     if (space == 0) {
         remove_connection(pfds, cons, pfd_i, fd_count);
         return;
     }
-    ssize_t nbytes = recv( sender_fd, sender_c->data + sender_c->len, space , 0);
+    ssize_t nbytes = recv( sender_fd, sender_c->in_buf + sender_c->len, space , 0);
     size_t off = 0;
 
     if (nbytes <= 0 ) {
@@ -148,26 +163,34 @@ static void handle_client_data(int *fd_count,
         remove_connection(pfds, cons, pfd_i, fd_count);
 
     } else {
+
+        *strchr(sender_c->in_buf, '\r') = ' ';
         printf("pollserver: recv from fd %d: %.*s", sender_fd,
-                (int)nbytes, sender_c->data + sender_c->len);
+                (int)nbytes, sender_c->in_buf + sender_c->len);
 
         sender_c->len += nbytes;
         while (off < sender_c->len )
         {
-            char *s = sender_c->data + off;
+            char *s = sender_c->in_buf + off;
             size_t remaining = sender_c->len - off;
 
             char *end = memchr(s, '\n', remaining);
             if (!end) break;
             *end = '\0';
             if (end > s && *(end-1) == '\r') *(end-1) = '\0';
-            printf("COMMAND EXECUTED: %s\n", s);
-            process_command(&sender_c->kvs, s);
+            //printf("COMMAND EXECUTED: %s\n", s);
+            process_command(&sender_c->kvs, s, sender_c->out_buf);
+            sender_c->out_buf[strlen(sender_c->out_buf)+1] = '\0';
+            sender_c->out_buf[strlen(sender_c->out_buf)] = '\n';
+            int send_success = send_all(sender_fd, sender_c->out_buf, strlen(sender_c->out_buf));
+            if (send_success < 0) {
+                remove_connection(pfds, cons, pfd_i, fd_count);
+            }
             off += (size_t)(end - s) + 1;
         }
 
         if (off > 0){
-            memmove(sender_c->data, sender_c->data + off, sender_c->len - off);
+            memmove(sender_c->in_buf, sender_c->in_buf + off, sender_c->len - off);
             sender_c->len -= off;
             off = 0;
         }
