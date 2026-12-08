@@ -164,8 +164,11 @@ static void handle_client_data(int *fd_count,
 
     } else {
 
-        *strchr(sender_c->in_buf, '\r') = ' ';
-        printf("pollserver: recv from fd %d: %.*s", sender_fd,
+        char *rep =strchr(sender_c->in_buf, '\r');
+        if (rep != NULL) {
+            *rep = ' ';
+        }
+        printf("pollserver: recv from fd %d: %.*s\n", sender_fd,
                 (int)nbytes, sender_c->in_buf + sender_c->len);
 
         sender_c->len += nbytes;
