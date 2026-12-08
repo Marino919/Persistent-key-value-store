@@ -130,13 +130,16 @@ static void remove_connection(struct pollfd *pfds, Conn *cons, int *pfd_i, int *
 static int send_all(int fd, const char *buf, size_t len) {
     size_t sent = 0;
     while (sent < len) {
-        int n = send(fd, buf + sent, len-sent, 0);
+        //printf("sent %d bytes, of %d\n", (int)sent, (int)len);
+        ssize_t n = send(fd, buf + sent, len-sent, 0);
         if (n < 0) {
-            if (errno == EINTR) continue;
-            return -1;
+            if (errno == EINTR) return -1;
+            continue;
         }
         sent += n;
     }
+    printf("pollserver: sent to fd %d: %d bytes\n", fd,
+               (int)sent);
     return 0;
 }
 
@@ -169,9 +172,10 @@ static void handle_client_data(int *fd_count,
             *rep = ' ';
         }
         printf("pollserver: recv from fd %d: %.*s\n", sender_fd,
-                (int)nbytes, sender_c->in_buf + sender_c->len);
+               (int)nbytes, sender_c->in_buf + sender_c->len);
 
         sender_c->len += nbytes;
+
         while (off < sender_c->len )
         {
             char *s = sender_c->in_buf + off;
@@ -181,12 +185,13 @@ static void handle_client_data(int *fd_count,
             if (!end) break;
             *end = '\0';
             if (end > s && *(end-1) == '\r') *(end-1) = '\0';
-            //printf("COMMAND EXECUTED: %s\n", s);
+
             process_command(&sender_c->kvs, s, sender_c->out_buf);
             sender_c->out_buf[strlen(sender_c->out_buf)+1] = '\0';
             sender_c->out_buf[strlen(sender_c->out_buf)] = '\n';
             int send_success = send_all(sender_fd, sender_c->out_buf, strlen(sender_c->out_buf));
             if (send_success < 0) {
+                printf("pollserver: connection removed (%d)", sender_fd);
                 remove_connection(pfds, cons, pfd_i, fd_count);
             }
             off += (size_t)(end - s) + 1;
