@@ -23,12 +23,12 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
         snprintf(reply_buf,  MAX_CLIENT_REQ_LEN, "ERR file unavailable");
         if (name == NULL) goto opendone;
         if (strlen(name) > 32
-            || strchr(name, '.') != NULL
-            || strchr(name, '/') != NULL) goto opendone;
+            || strchr(name, '.') != NULL) goto opendone;
         len =  strlen("files/") + 1 + strlen(name) + 4 + 1;
         filename = calloc( len, 1);
         if (filename == NULL) goto opendone;
         snprintf(filename, len, "%s%s.bin", "files/", name);
+        printf("OPENING FILE: %s\n", filename);
         if (kv_get(openkv, filename)) goto opendone;
         *kvs = kv_open(filename);   //setiranje kv'a koji nije prije postojao
         if (*kvs == NULL) {
