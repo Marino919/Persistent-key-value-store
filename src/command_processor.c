@@ -11,7 +11,7 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
 
     char *op = strtok(buffer, " \t\r\n");
     if (op == NULL) {
-        snprintf(reply_buf,  MAX_CLIENT_REQ_LEN, "ERR empty command");
+        snprintf(reply_buf,  MAX_CLIENT_REQ_LEN, "ERR empty command\n");
         return 0;
     }
     if (*kvs == NULL && strcmp(op, "OPEN") == 0) {
@@ -20,7 +20,7 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
         size_t len;
         char *filename = NULL;
 
-        snprintf(reply_buf,  MAX_CLIENT_REQ_LEN, "ERR file unavailable");
+        snprintf(reply_buf,  MAX_CLIENT_REQ_LEN, "ERR file unavailable\n");
         if (name == NULL) goto opendone;
         if (strlen(name) > 32
             || strchr(name, '.') != NULL) goto opendone;
@@ -32,16 +32,16 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
         if (kv_get(openkv, filename)) goto opendone;
         *kvs = kv_open(filename);   //setiranje kv'a koji nije prije postojao
         if (*kvs == NULL) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR corrupt file");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR corrupt file\n");
             goto opendone;
         }
         int putsuccess = kv_put(openkv, (*kvs)->path, "1");
         if (putsuccess == -1) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR file unavailable");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR file unavailable\n");
             kv_close(kvs);
             goto opendone;
         }
-        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK");
+        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK\n");
         open_ret = 0;
 
         opendone:
@@ -50,12 +50,12 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
     }
 
     if (*kvs != NULL && strcmp(op, "OPEN") == 0) {
-        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR already open");
+        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR already open\n");
         return 0;
     }
 
     if (*kvs == NULL) {
-        snprintf(reply_buf,  MAX_CLIENT_REQ_LEN, "ERR store not open");
+        snprintf(reply_buf,  MAX_CLIENT_REQ_LEN, "ERR store not open\n");
         return 0;
     }
 
@@ -73,16 +73,16 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
 
         key = strtok(NULL, " \t\r\n\0");
         if (key == NULL || strlen(key) > MAX_KEY_LEN) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR keyname");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR keyname\n");
             goto deletedone;
         }
         success = kv_delete(*kvs, key);
         if (success == 0) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK\n");
             goto deletedone;
         }
 
-        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR unknown key");
+        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR unknown key\n");
         delete_ret = 0;
 
         deletedone:
@@ -103,15 +103,15 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
             goto putdone;
         }
         if (value == NULL || strlen(value) > MAX_VALUE_LEN) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR valuename");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR valuename\n");
             goto putdone;
         }
         success = kv_put(*kvs, key, value);
         if (success == 0) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK\n");
             goto putdone;
         }
-        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR storage failure");
+        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR storage failure\n");
         put_ret = -1;
         putdone:
             return put_ret;
@@ -125,15 +125,15 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
 
         key = strtok(NULL, " \t\r\n\0");
         if (key == NULL || strlen(key) > MAX_KEY_LEN) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR keyname");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR keyname\n");
             goto getdone;
         }
         value = kv_get(*kvs, key);
         if (value == NULL) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR key not present");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR key not present\n");
             goto getdone;
         }
-        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "VALUE: %s", value);
+        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "VALUE: %s\n", value);
 
         getdone:
             return get_ret;
@@ -146,20 +146,20 @@ int process_command(KVStore **kvs, char buffer[MAX_CLIENT_REQ_LEN], char reply_b
 
     if (strcmp(op, "CLOSE") == 0) {
         close_client_store(kvs);
-        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK");
+        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK\n");
         return 0;
     }
 
     if (strcmp(op, "OPTLOG") == 0) {
         int success = optimize_log(*kvs);
         if (success == 0) {
-            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK");
+            snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "OK\n");
             return 0;
         }
-        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR storage failure");
+        snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR storage failure\n");
         return -1;
     }
 
-    snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR unknown command");
+    snprintf(reply_buf, MAX_CLIENT_REQ_LEN, "ERR unknown command\n");
     return 0;
 }
